@@ -1,0 +1,22 @@
+# Per-song work artifacts (audio, stems, MIDI, analysis output).
+lsdj_project/work/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# CMake / Ninja build outputs.
+midi2lsdj/build/
+
+# Locally-kept MitiruEngine consumer (depends on a separate private engine).
+lsdj_assist_engine/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

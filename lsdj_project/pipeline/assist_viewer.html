@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LSDJ Assist Viewer</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+       background: #0e0f12; color: #d8dadc; font-size: 13px; }
+header { padding: 10px 16px; background: #16181d; border-bottom: 1px solid #2a2d34;
+         display: flex; align-items: center; gap: 16px; }
+header h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.3px; flex-shrink: 0; }
+.songpicker { display: flex; gap: 4px; flex-wrap: wrap; }
+.songpicker button { padding: 4px 10px; }
+.songpicker button.active { background: #4caf50; border-color: #4caf50; color: #0e0f12; }
+.row { display: flex; gap: 18px; padding: 8px 16px; background: #1a1c22; flex-wrap: wrap;
+       align-items: center; border-bottom: 1px solid #2a2d34; }
+.k { color: #6c707a; margin-right: 4px; font-size: 11px;
+     text-transform: uppercase; letter-spacing: 0.4px; }
+.v { color: #fff; font-weight: 500; }
+button { background: #2b2f37; border: 1px solid #3d4148; color: #d8dadc;
+         padding: 4px 10px; cursor: pointer; border-radius: 3px;
+         font-family: inherit; font-size: 12px; transition: background 0.1s; }
+button:hover { background: #383d47; border-color: #4d525c; }
+input[type=range] { vertical-align: middle; height: 4px; }
+.workspace { display: grid; grid-template-columns: 300px 1fr; gap: 0;
+             height: calc(100vh - 140px); }
+.tree { background: #15171c; border-right: 1px solid #2a2d34;
+        overflow-y: auto; padding: 12px 6px; }
+.tree h3 { margin: 0 0 10px 8px; font-size: 11px; color: #6c707a;
+           letter-spacing: 0.5px; text-transform: uppercase; }
+.node-row { display: flex; align-items: center; gap: 5px; padding: 3px 6px;
+            border-radius: 3px; min-height: 24px; }
+.node-row:hover { background: #1f2228; }
+.node-row .toggle { width: 14px; text-align: center; font-size: 9px;
+                    color: #6c707a; cursor: pointer; user-select: none; }
+.node-row .toggle.empty { visibility: hidden; }
+.node-row .swatch { display: inline-block; width: 9px; height: 9px;
+                    border-radius: 2px; flex-shrink: 0; }
+.node-row .name { flex: 1; font-size: 12px; color: #d8dadc; }
+.node-row .vol { width: 60px; }
+.node-row .solo { padding: 0 6px; font-size: 10px; min-width: 22px; }
+.node-row input[type=checkbox] { margin: 0; cursor: pointer; }
+.depth1 { padding-left: 16px; }
+.depth2 { padding-left: 32px; }
+.content { overflow: hidden; height: 100%; display: flex; flex-direction: column; }
+.scroller { overflow: auto; background: #0a0a0c; flex: 1; min-height: 0; }
+.scroller::-webkit-scrollbar, .phrase-view::-webkit-scrollbar,
+.tree::-webkit-scrollbar { width: 14px; height: 14px; }
+.scroller::-webkit-scrollbar-track, .phrase-view::-webkit-scrollbar-track,
+.tree::-webkit-scrollbar-track { background: #15171c; }
+.scroller::-webkit-scrollbar-thumb, .phrase-view::-webkit-scrollbar-thumb,
+.tree::-webkit-scrollbar-thumb { background: #3a3e48; border-radius: 7px;
+                                  border: 3px solid #15171c; }
+.scroller::-webkit-scrollbar-thumb:hover, .phrase-view::-webkit-scrollbar-thumb:hover,
+.tree::-webkit-scrollbar-thumb:hover { background: #5a5f6b; }
+svg { display: block; user-select: none; background: #0a0a0c; }
+.lane-bg { fill: #0e0f13; }
+.lane-bg-alt { fill: #11131a; }
+.lane-sep { stroke: #3d4148; stroke-width: 1.5; }
+.lane-label { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+.bar-line { stroke: #6c7280; stroke-width: 2; }
+.beat-line { stroke: #3a3e48; stroke-width: 1; }
+.cell-line-strong { stroke: #2a2d34; stroke-width: 1; }
+.cell-line-mid { stroke: #1d2027; stroke-width: 1; }
+.cell-line { stroke: #14161c; stroke-width: 1; }
+.bar-region-light { fill: #ffffff; opacity: 0.014; pointer-events: none; }
+.onset { stroke: #e74c3c; stroke-width: 1; opacity: 0.35; stroke-dasharray: 3,2; }
+.semitone-c { stroke: #2a2d34; stroke-width: 1; opacity: 0.6; }
+.cursor { stroke: #ffeb3b; stroke-width: 2; pointer-events: none; }
+.bar-label { fill: #b0b6c0; font-size: 10px; font-weight: 700; }
+.cell-label { fill: #555c68; font-size: 8px; pointer-events: none; }
+.chord-label { font-size: 11px; font-weight: 700; }
+.note-label { fill: #fff; font-size: 9px; opacity: 0.85; pointer-events: none; }
+.row-c { fill: #88909c; font-size: 9px; }
+.loop-region { fill: #ffeb3b; opacity: 0.10; pointer-events: none; }
+.qbox { display: inline-flex; gap: 4px; align-items: center; }
+.qbox label { padding: 3px 8px; background: #2b2f37; border: 1px solid #3d4148;
+              border-radius: 3px; cursor: pointer; font-size: 11px; }
+.qbox input[type=radio] { display: none; }
+.qbox input[type=radio]:checked + span { color: #4fc3f7; font-weight: bold; }
+.placeholder { padding: 60px; text-align: center; color: #6c707a; }
+.dbg { position: fixed; bottom: 0; left: 0; right: 0; max-height: 110px;
+       overflow-y: auto; background: rgba(20,22,28,0.96); color: #b0b6c0;
+       font-family: ui-monospace, Consolas, monospace; font-size: 11px;
+       padding: 4px 10px; border-top: 1px solid #3a3e48; z-index: 100;
+       white-space: pre; }
+.dbg .row { display: inline-block; margin-right: 18px; }
+.dbg .play { color: #4caf50; } .dbg .pause { color: #888; }
+.dbg .nope { color: #e74c3c; }
+.dbg-toggle { position: fixed; bottom: 4px; right: 8px; z-index: 101;
+              background: #2b2f37; color: #d8dadc; border: 1px solid #3d4148;
+              padding: 1px 8px; cursor: pointer; border-radius: 3px; font-size: 11px; }
+.modetab { display: inline-flex; gap: 2px; }
+.modetab button.active { background: #4caf50; border-color: #4caf50; color: #0e0f12; }
+button.armed { background: #ffeb3b; border-color: #ffeb3b; color: #0e0f12; font-weight: 700; }
+.node-row.muted .name, .node-row.muted small { opacity: 0.4; }
+.node-row .name small { color: #4fc3f7; font-size: 10px; margin-left: 4px;
+                        font-weight: 700; letter-spacing: 0.3px; }
+.phrase-view { padding: 12px; overflow: auto; height: 100%; background: #0a0a0c; }
+.phrase-bar { margin-bottom: 14px; border-left: 3px solid #3a3e48; padding-left: 10px; }
+.phrase-bar.alt { border-left-color: #6c7280; }
+.phrase-bar-hdr { font-weight: 700; color: #b0b6c0; padding: 4px 0; cursor: pointer;
+                  font-size: 12px; }
+.phrase-bar-hdr:hover { color: #fff; }
+.phrase-row { display: grid; grid-template-columns: 110px 40px 50px 1fr;
+              gap: 10px; padding: 1px 0; font-size: 12px; align-items: center; }
+.phrase-row-name { font-weight: 600; }
+.phrase-row-ch { color: #8a8f99; font-size: 11px; }
+.phrase-row-id { color: #4fc3f7; font-weight: 700; font-size: 11px; }
+.phrase-row-cells { font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+                    white-space: pre; letter-spacing: 0.4px; font-size: 12px;
+                    color: #d8dadc; }
+.phrase-row-cells .beat { color: #ffeb3b; }
+.phrase-row-cells .empty { color: #3d4148; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LSDJ Assist</h1>
+  <div class="songpicker" id="songpicker"></div>
+</header>
+<div class="row" id="row_info" style="display:none">
+  <div><span class="k">tempo</span><span class="v" id="i_tempo">—</span> BPM</div>
+  <div><span class="k">pos</span><span class="v" id="i_pos">0.00</span>s</div>
+  <div><span class="k">bar</span><span class="v" id="i_bar">—</span></div>
+  <div><span class="k">cell</span><span class="v" id="i_cell">—</span></div>
+  <div><span class="k">vocals</span><span class="v" id="i_vocals">—</span></div>
+  <div><span class="k">bass</span><span class="v" id="i_bass">—</span></div>
+  <div><span class="k">chord</span><span class="v" id="i_chord">—</span></div>
+</div>
+<div class="row" id="row_ctrl" style="display:none">
+  <button id="play">▶ play</button>
+  <button id="pause">❚❚ pause</button>
+  <label><span class="k">master</span> <input type="range" id="master_vol" min="0" max="1" step="0.01" value="1"></label>
+  <label><span class="k">speed</span> <input type="range" id="speed" min="0.25" max="1.5" step="0.05" value="1"></label>
+  <span id="speedval">1.00x</span>
+  <button id="loop_a" title="set loop start at current position">A</button>
+  <button id="loop_b" title="set loop end at current position">B</button>
+  <button id="loop_clear" title="clear loop">clear</button>
+  <span id="loop_label" style="color:#ffeb3b; font-size:11px"></span>
+  <span class="qbox"><span class="k">grid</span>
+    <label><input type="radio" name="q" value="16" checked><span>16</span></label>
+    <label><input type="radio" name="q" value="32"><span>32</span></label>
+    <label><input type="radio" name="q" value="0"><span>off</span></label>
+  </span>
+  <span class="modetab"><span class="k">view</span>
+    <button id="mode_timeline" class="active">timeline</button>
+    <button id="mode_phrases">phrases</button>
+  </span>
+</div>
+<div class="workspace" id="workspace" style="display:none">
+  <aside class="tree">
+    <h3>STEM TREE</h3>
+    <div id="tree_root"></div>
+  </aside>
+  <main class="content">
+    <div class="scroller" id="scroller"><svg id="svg"></svg></div>
+    <div class="phrase-view" id="phrase_view" style="display:none"></div>
+  </main>
+</div>
+<div class="placeholder" id="placeholder">loading…</div>
+<div class="dbg" id="dbg" style="display:none"></div>
+<button class="dbg-toggle" id="dbg_toggle" title="toggle audio debug">dbg</button>
+
+<script>
+(async function () {
+  // ---------- Bootstrap: load index, build song picker ----------
+  let index;
+  try {
+    const r = await fetch("index.json", { cache: "no-store" });
+    index = await r.json();
+  } catch (e) {
+    document.getElementById("placeholder").textContent =
+      "failed to load index.json — make sure you're running through serve_assist.py";
+    return;
+  }
+
+  const picker = document.getElementById("songpicker");
+  function urlSongId() {
+    const p = new URLSearchParams(location.search);
+    return p.get("song");
+  }
+  let activeSongId = urlSongId() || (index.songs[0] && index.songs[0].id);
+  if (!activeSongId) {
+    document.getElementById("placeholder").textContent = "no songs found in work/";
+    return;
+  }
+  index.songs.forEach(s => {
+    const b = document.createElement("button");
+    b.textContent = s.id;
+    if (s.id === activeSongId) b.classList.add("active");
+    b.onclick = () => {
+      const u = new URL(location.href);
+      u.searchParams.set("song", s.id);
+      location.href = u.toString();
+    };
+    picker.appendChild(b);
+  });
+
+  // ---------- Load song ----------
+  const baseUrl = `${activeSongId}/assist_max/`;
+  let D;
+  try {
+    const r = await fetch(baseUrl + "analysis.json", { cache: "no-store" });
+    D = await r.json();
+  } catch (e) {
+    document.getElementById("placeholder").textContent =
+      `failed to load ${baseUrl}analysis.json`;
+    return;
+  }
+
+  document.getElementById("placeholder").style.display = "none";
+  document.getElementById("row_info").style.display = "";
+  document.getElementById("row_ctrl").style.display = "";
+  document.getElementById("workspace").style.display = "";
+  document.title = `LSDJ Assist — ${activeSongId}`;
+  document.getElementById('i_tempo').textContent = D.tempo.toFixed(1);
+
+  const stemByName = {};
+  D.stems.forEach(s => stemByName[s.name] = s);
+  const TREE = D.tree;
+
+  // ---------- Audio: lazy-loaded HTMLAudioElement ----------
+  // Loading 13× 42MB stems upfront is too much for the browser. Only `mix`
+  // loads immediately. Other stems get created the moment they need to be
+  // audible, and get paused (decoder freed) when made inaudible again.
+  let currentSpeed = 1;
+  const audioMap = {};   // name → { file, audio: null }
+  function reg(name, file) { audioMap[name] = { file, audio: null }; }
+  reg("mix", D.mix_audio);
+  D.stems.forEach(s => { if (s.type !== "mix") reg(s.name, s.audio); });
+
+  function ensureAudio(name) {
+    const e = audioMap[name];
+    if (!e) return null;
+    if (!e.audio) {
+      const a = new Audio(baseUrl + e.file);
+      a.preload = "auto";
+      a.volume = 0;
+      a.playbackRate = currentSpeed;
+      e.audio = a;
+    }
+    return e.audio;
+  }
+  const conductor = ensureAudio("mix");
+  conductor.volume = 1;
+
+  let masterVol = 1;
+  // Diagnostics: capture last play() rejection per stem so the debug strip
+  // can show why audio isn't starting (autoplay block, 404, format, etc.).
+  const lastErr = {};
+
+  function applyVolumes() {
+    const playing = !conductor.paused;
+    const uMix = nodeUI["mix"];
+    if (uMix) {
+      conductor.volume = (uMix.vis.checked
+        ? parseFloat(uMix.vol.value) : 0) * masterVol;
+    }
+    for (const name in audioMap) {
+      if (name === "mix") continue;
+      const u = nodeUI[name];
+      const e = audioMap[name];
+      const audible = u && isAudible(name);
+      const targetVol = audible ? parseFloat(u.vol.value) * masterVol : 0;
+      if (audible && targetVol > 0) {
+        const a = ensureAudio(name);
+        a.volume = targetVol;
+        if (playing && a.paused) {
+          try { a.currentTime = conductor.currentTime; } catch (er) {}
+          a.play().then(() => { lastErr[name] = null; })
+                 .catch((err) => {
+                   lastErr[name] = err.name || String(err);
+                   console.warn(`[${name}] play failed:`, err.name, err.message);
+                 });
+        }
+      } else if (e.audio) {
+        e.audio.volume = 0;
+        if (!e.audio.paused) e.audio.pause();
+      }
+    }
+    refreshDbg();
+  }
+
+  // ---------- Debug strip (toggle with 'dbg' button at bottom-right) ----------
+  const dbg = document.getElementById("dbg");
+  const dbgToggle = document.getElementById("dbg_toggle");
+  let dbgOn = false;
+  dbgToggle.onclick = () => {
+    dbgOn = !dbgOn;
+    dbg.style.display = dbgOn ? "block" : "none";
+    refreshDbg();
+  };
+  function refreshDbg() {
+    if (!dbgOn) return;
+    const lines = [];
+    lines.push(`conductor: ${conductor.paused ? "PAUSED" : "play"} ` +
+               `t=${conductor.currentTime.toFixed(2)} vol=${conductor.volume.toFixed(2)}`);
+    for (const name in audioMap) {
+      const u = nodeUI[name];
+      const a = audioMap[name].audio;
+      if (!a && !u) continue;
+      const ck = u ? (u.vis.checked ? "✓" : "·") : "?";
+      const aud = u ? (isAudible(name) ? "AUD" : "mut") : "—";
+      const state = a ? (a.paused ? "<span class='pause'>paused</span>"
+                                  : "<span class='play'>PLAY</span>") : "<span class='nope'>—</span>";
+      const vol = a ? a.volume.toFixed(2) : "—";
+      const err = lastErr[name] ? `<span class='nope'>${lastErr[name]}</span>` : "";
+      lines.push(`<span class='row'>${name.padEnd(12)} ${ck} ${aud} vol=${vol} ${state} ${err}</span>`);
+    }
+    dbg.innerHTML = lines.join("\n");
+  }
+  setInterval(refreshDbg, 250);
+  document.getElementById("master_vol").addEventListener("input", e => {
+    masterVol = parseFloat(e.target.value); applyVolumes();
+  });
+  const speedEl = document.getElementById("speed");
+  const speedVal = document.getElementById("speedval");
+  speedEl.addEventListener("input", () => {
+    currentSpeed = parseFloat(speedEl.value);
+    for (const name in audioMap) {
+      if (audioMap[name].audio) audioMap[name].audio.playbackRate = currentSpeed;
+    }
+    speedVal.textContent = currentSpeed.toFixed(2) + "x";
+  });
+
+  document.getElementById("play").onclick = () => {
+    conductor.play().catch(err => console.warn("play failed:", err));
+    applyVolumes();
+  };
+  document.getElementById("pause").onclick = () => {
+    for (const name in audioMap) {
+      if (audioMap[name].audio) audioMap[name].audio.pause();
+    }
+  };
+
+  setInterval(() => {
+    if (conductor.paused) return;
+    const t = conductor.currentTime;
+    for (const name in audioMap) {
+      if (name === "mix") continue;
+      const a = audioMap[name].audio;
+      if (a && !a.paused && Math.abs(a.currentTime - t) > 0.08) {
+        try { a.currentTime = t; } catch (e) {}
+      }
+    }
+  }, 500);
+
+  // ---------- Tree: collapsible drill-down ----------
+  const treeRoot = document.getElementById("tree_root");
+  treeRoot.innerHTML = "";
+  const nodeUI = {};
+
+  function descendantsOf(name) {
+    const out = [];
+    function walk(n) { (TREE[n] || []).forEach(c => { out.push(c); walk(c); }); }
+    walk(name);
+    return out;
+  }
+  function ancestorsOf(name) {
+    const out = []; let p = nodeUI[name].parent;
+    while (p) { out.push(p); p = nodeUI[p].parent; }
+    return out;
+  }
+
+  function isAudible(name) {
+    const u = nodeUI[name]; if (!u) return false;
+    if (!u.vis.checked) return false;
+    // Ancestors must be expanded — otherwise this row is hidden and the user
+    // can't see the checkbox they just clicked. We do NOT require the
+    // ancestor's checkbox to be on: each row's checkbox is its own audio
+    // mute, not a gate for descendants.
+    for (const a of ancestorsOf(name)) {
+      if (!nodeUI[a].expanded) return false;
+    }
+    if (TREE[name] && nodeUI[name].expanded) return false;
+    return true;
+  }
+
+  // Lane visibility is independent of audio mute. Lane shows whenever the
+  // tree drill-down is open to it; the per-row checkbox only mutes audio.
+  // `mix` itself has no analysis lane — it's just the audio reference.
+  function isLaneVisible(name) {
+    const u = nodeUI[name]; if (!u) return false;
+    if (name === "mix") return false;
+    for (const a of ancestorsOf(name)) {
+      if (!nodeUI[a].expanded) return false;
+    }
+    if (TREE[name] && nodeUI[name].expanded) return false;
+    return true;
+  }
+
+  function addNode(name, depth, parent) {
+    const row = document.createElement("div");
+    row.className = "node-row depth" + depth;
+    const tog = document.createElement("span");
+    tog.className = "toggle" + (TREE[name] ? "" : " empty");
+    tog.textContent = TREE[name] ? "▼" : "•";
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = D.lane_color[name] || "#888";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    // Audio default: mix is on, all stems are off. The checkbox is now a
+    // dedicated audio mute/unmute toggle; lane visibility is handled by
+    // the tree drill-down state instead.
+    cb.checked = (name === "mix");
+    cb.title = "audio on/off";
+    const nm = document.createElement("span");
+    nm.className = "name"; nm.textContent = name;
+    if (D.channels && D.channels[name]) {
+      const small = document.createElement("small");
+      small.textContent = D.channels[name];
+      nm.appendChild(document.createTextNode(" "));
+      nm.appendChild(small);
+    }
+    const solo = document.createElement("button");
+    solo.className = "solo"; solo.textContent = "S";
+    solo.title = "solo this branch";
+    const vol = document.createElement("input");
+    vol.type = "range"; vol.min = 0; vol.max = 1; vol.step = 0.01;
+    vol.value = 1;
+    vol.className = "vol";
+    vol.title = "volume (audio must be enabled via checkbox)";
+    row.appendChild(tog); row.appendChild(swatch); row.appendChild(cb);
+    row.appendChild(nm); row.appendChild(solo); row.appendChild(vol);
+    treeRoot.appendChild(row);
+    nodeUI[name] = {
+      row, vis: cb, vol, solo, depth, parent,
+      expanded: (name === "mix"), toggleEl: tog,
+    };
+    if (TREE[name]) for (const c of TREE[name]) addNode(c, depth + 1, name);
+  }
+  // Build top-level stems (mix + the per-instrument stems are siblings now).
+  // Older analysis.json without `top_stems` would still have TREE.mix; fall
+  // back to that for compatibility.
+  const topList = D.top_stems || (D.tree && D.tree.mix) || [];
+  topList.forEach(n => addNode(n, 0, null));
+
+  function refreshTreeRows() {
+    for (const n in nodeUI) {
+      const u = nodeUI[n];
+      if (TREE[n]) u.toggleEl.textContent = u.expanded ? "▼" : "▶";
+      let hidden = false;
+      for (const a of ancestorsOf(n)) {
+        if (!nodeUI[a].expanded) { hidden = true; break; }
+      }
+      u.row.style.display = hidden ? "none" : "";
+    }
+    refreshTreeMutedRows();
+  }
+  function refreshTreeMutedRows() {
+    for (const n in nodeUI) {
+      const u = nodeUI[n];
+      u.row.classList.toggle("muted", !isAudible(n));
+    }
+  }
+
+  function refreshAfterTreeChange() {
+    refreshTreeRows();
+    rebuild();
+    applyVolumes();
+    if (viewMode === "phrases") rebuildPhraseView();
+  }
+  for (const name in nodeUI) {
+    const u = nodeUI[name];
+    if (TREE[name]) {
+      u.toggleEl.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        u.expanded = !u.expanded;
+        refreshAfterTreeChange();
+      });
+    }
+    u.vis.addEventListener("change", () => {
+      applyVolumes();
+      refreshTreeMutedRows();
+      // Lane visibility is driven by tree drill-down only, so no rebuild()
+      // needed here — the SVG doesn't change when audio mute flips.
+    });
+    u.vol.addEventListener("input", applyVolumes);
+    u.solo.addEventListener("click", () => {
+      const includeSet = new Set([name, ...descendantsOf(name)]);
+      for (const a of ancestorsOf(name)) nodeUI[a].expanded = true;
+      if (TREE[name]) nodeUI[name].expanded = false;
+      // Solo = unmute this branch only, mute everything else (mix included
+      // — soloing should let you hear the stem in isolation).
+      for (const n in nodeUI) {
+        nodeUI[n].vis.checked = includeSet.has(n);
+      }
+      refreshAfterTreeChange();
+    });
+  }
+  refreshTreeRows();
+
+  // ---------- SVG ----------
+  const svg = document.getElementById("svg");
+  const scroller = document.getElementById("scroller");
+  const ns = "http://www.w3.org/2000/svg";
+  function el(tag, a, t) {
+    const e = document.createElementNS(ns, tag);
+    if (a) for (const k in a) e.setAttribute(k, a[k]);
+    if (t != null) e.textContent = t;
+    return e;
+  }
+
+  const PX_PER_SEC = 80;
+  const LEFT_PAD = 60;
+  const TOP_HDR = 32;
+  const SEP = 6;
+  const totalW = LEFT_PAD + D.duration * PX_PER_SEC + 40;
+  const LANE_H = { vocals: 130, bass: 130, harmony: 110, drums: 70, drumhit: 70, mix: 0 };
+
+  function timeToX(t) { return LEFT_PAD + t * PX_PER_SEC; }
+  function xToTime(x) { return Math.max(0, (x - LEFT_PAD) / PX_PER_SEC); }
+
+  let qDiv = 16;
+  document.querySelectorAll('input[name=q]').forEach(r => {
+    r.addEventListener("change", e => {
+      qDiv = parseInt(e.target.value);
+      rebuild();
+      if (viewMode === "phrases") rebuildPhraseView();
+    });
+  });
+
+  // ---------- View mode (timeline | phrases) ----------
+  let viewMode = "timeline";
+  const tlBtn = document.getElementById("mode_timeline");
+  const phBtn = document.getElementById("mode_phrases");
+  const phView = document.getElementById("phrase_view");
+  function setMode(m) {
+    viewMode = m;
+    if (m === "timeline") {
+      scroller.style.display = "";
+      phView.style.display = "none";
+      tlBtn.classList.add("active");
+      phBtn.classList.remove("active");
+    } else {
+      scroller.style.display = "none";
+      phView.style.display = "";
+      tlBtn.classList.remove("active");
+      phBtn.classList.add("active");
+      rebuildPhraseView();
+    }
+  }
+  tlBtn.onclick = () => setMode("timeline");
+  phBtn.onclick = () => setMode("phrases");
+  if (new URLSearchParams(location.search).get("view") === "phrases") {
+    setMode("phrases");
+  }
+
+  function rebuildPhraseView() {
+    phView.innerHTML = "";
+    if (!D.phrases) {
+      phView.innerHTML = "<div style='padding:20px;color:#888'>no phrase data — re-run lsdj_assist_max.py</div>";
+      return;
+    }
+    const q = qDiv === 0 ? 16 : qDiv;
+    const phrasesForQ = D.phrases[String(q)];
+    if (!phrasesForQ) {
+      phView.innerHTML = "<div style='padding:20px;color:#888'>no phrase data for grid=" + q + "</div>";
+      return;
+    }
+    const visible = laneOrder().map(n => stemByName[n]).filter(Boolean);
+    if (visible.length === 0) {
+      phView.innerHTML = "<div style='padding:20px;color:#888'>no visible stems — open the tree to drill down</div>";
+      return;
+    }
+
+    function fmtCell(c) {
+      if (c === ".") return " . ";
+      if (c.length === 1) return ` ${c} `;
+      if (c.length === 2) return `${c} `;
+      return c.slice(0, 3);
+    }
+
+    D.bars.forEach(bar => {
+      const barDiv = document.createElement("div");
+      barDiv.className = "phrase-bar" + (bar.index % 2 === 1 ? " alt" : "");
+      const hdr = document.createElement("div");
+      hdr.className = "phrase-bar-hdr";
+      // Find chord(s) for this bar: scan stems with chords
+      let chordLabel = "";
+      for (const s of D.stems) {
+        if (!s.chords) continue;
+        const c = s.chords.find(c => c && c.bar === bar.index);
+        if (c) { chordLabel = c.label; break; }
+      }
+      hdr.textContent = `bar ${bar.index}${chordLabel ? `   chord: ${chordLabel}` : ""}`;
+      hdr.onclick = () => seekAll(bar.start);
+      barDiv.appendChild(hdr);
+
+      visible.forEach(s => {
+        const ph = phrasesForQ[s.name];
+        if (!ph) return;
+        const cells = ph.cells_per_bar[bar.index];
+        const pid = ph.bar_to_id[bar.index];
+        const ch = D.channels[s.name] || "—";
+        const row = document.createElement("div");
+        row.className = "phrase-row";
+        const color = D.lane_color[s.name] || "#aaa";
+        const name = document.createElement("span");
+        name.className = "phrase-row-name";
+        name.textContent = s.name; name.style.color = color;
+        const chSpan = document.createElement("span");
+        chSpan.className = "phrase-row-ch"; chSpan.textContent = ch;
+        const idSpan = document.createElement("span");
+        idSpan.className = "phrase-row-id"; idSpan.textContent = pid;
+        const cellsSpan = document.createElement("span");
+        cellsSpan.className = "phrase-row-cells";
+        const beatStep = q / 4;
+        cells.forEach((c, i) => {
+          const sep = (i > 0) ? (i % beatStep === 0 ? "  " : " ") : "";
+          if (sep) cellsSpan.appendChild(document.createTextNode(sep));
+          const sp = document.createElement("span");
+          sp.textContent = fmtCell(c);
+          if (c === ".") sp.className = "empty";
+          else if (i % beatStep === 0) sp.className = "beat";
+          cellsSpan.appendChild(sp);
+        });
+        row.appendChild(name); row.appendChild(chSpan); row.appendChild(idSpan);
+        row.appendChild(cellsSpan);
+        barDiv.appendChild(row);
+      });
+
+      phView.appendChild(barDiv);
+    });
+  }
+
+  let totalH = 0;
+
+  function laneOrder() {
+    const out = [];
+    function walk(name) {
+      if (isLaneVisible(name)) out.push(name);
+      (TREE[name] || []).forEach(walk);
+    }
+    topList.forEach(walk);
+    return out;
+  }
+
+  function rebuild() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const visibleNames = laneOrder();
+    const visibleStems = visibleNames.map(n => stemByName[n]).filter(Boolean);
+    let y = TOP_HDR;
+    const tops = {};
+    visibleStems.forEach(s => { tops[s.name] = y; y += LANE_H[s.type] + SEP; });
+    totalH = Math.max(y + 16, 200);
+    svg.setAttribute("width", totalW);
+    svg.setAttribute("height", totalH);
+
+    // Batch cell/beat lines into single <path> elements per tier.
+    // For q32 × 131 bars this reduces ~4700 SVG <line> nodes to 4 <path> nodes.
+    const yTop = TOP_HDR, yBot = totalH - 12;
+    const segS = [], segM = [], segL = [], segB = [];
+    if (qDiv > 0) {
+      const beatStep = qDiv / 4;
+      const eighthStep = qDiv / 8;
+      const sixteenthStep = qDiv / 16;
+      D.bars.forEach(b => {
+        const dur = b.end - b.start;
+        for (let i = 1; i < qDiv; i++) {
+          if (i % beatStep === 0) continue;
+          const x = timeToX(b.start + (dur * i / qDiv));
+          const is8th = (eighthStep >= 2 && eighthStep < beatStep && i % eighthStep === 0);
+          const is16th = (sixteenthStep >= 2 && sixteenthStep < eighthStep && i % sixteenthStep === 0);
+          if (is8th) segS.push(x); else if (is16th) segM.push(x); else segL.push(x);
+        }
+      });
+    }
+    D.beats.forEach(t => segB.push(timeToX(t)));
+    function pathOf(xs) { return xs.map(x => `M${x},${yTop}V${yBot}`).join(""); }
+    if (segL.length) svg.appendChild(el("path",
+      { d: pathOf(segL), class: "cell-line", fill: "none" }));
+    if (segM.length) svg.appendChild(el("path",
+      { d: pathOf(segM), class: "cell-line-mid", fill: "none" }));
+    if (segS.length) svg.appendChild(el("path",
+      { d: pathOf(segS), class: "cell-line-strong", fill: "none" }));
+    if (segB.length) svg.appendChild(el("path",
+      { d: pathOf(segB), class: "beat-line", fill: "none" }));
+
+    D.bars.forEach((b, idx) => {
+      if (idx % 2 === 1) {
+        svg.appendChild(el("rect",
+          { x: timeToX(b.start), y: TOP_HDR, width: (b.end - b.start) * PX_PER_SEC,
+            height: totalH - TOP_HDR - 12, class: "bar-region-light" }));
+      }
+      svg.appendChild(el("line",
+        { x1: timeToX(b.start), x2: timeToX(b.start), y1: 0, y2: totalH - 12, class: "bar-line" }));
+      svg.appendChild(el("text",
+        { x: timeToX(b.start) + 4, y: 14, class: "bar-label" }, `bar ${b.index}`));
+      const barW = (b.end - b.start) * PX_PER_SEC;
+      if (qDiv > 0 && barW > 160) {
+        let labelStep = qDiv / 4;
+        if (barW > 320) labelStep = qDiv / 8;
+        if (barW > 640) labelStep = Math.max(1, qDiv / 16);
+        for (let i = 0; i < qDiv; i += labelStep) {
+          if (i === 0) continue;
+          const t = b.start + ((b.end - b.start) * i / qDiv);
+          svg.appendChild(el("text",
+            { x: timeToX(t) + 2, y: 28, class: "cell-label" },
+            i.toString(16).toUpperCase().padStart(2, "0")));
+        }
+      }
+    });
+
+    visibleStems.forEach((s, idx) => {
+      const top = tops[s.name];
+      const h = LANE_H[s.type];
+      const color = D.lane_color[s.name] || "#aaa";
+      const bgClass = (idx % 2 === 0) ? "lane-bg" : "lane-bg-alt";
+      svg.appendChild(el("rect", { x: 0, y: top, width: totalW, height: h, class: bgClass }));
+      svg.appendChild(el("text",
+        { x: 6, y: top + 13, class: "lane-label", fill: color }, s.name.toUpperCase()));
+      svg.appendChild(el("line",
+        { x1: 0, x2: totalW, y1: top + h + 1, y2: top + h + 1, class: "lane-sep" }));
+
+      if (s.type === "vocals" || s.type === "bass") renderPitchLane(s, top, h, color);
+      else if (s.type === "harmony") renderHarmonyLane(s, top, h, color);
+      else if (s.type === "drums") renderDrumsLane(s, top, h, color);
+      else if (s.type === "drumhit") renderDrumHitLane(s, top, h, color);
+    });
+
+    svg.appendChild(el("line",
+      { class: "cursor", x1: timeToX(0), x2: timeToX(0), y1: 0, y2: totalH, id: "cursor_l" }));
+    svg.appendChild(el("rect",
+      { class: "loop-region", x: 0, y: 0, width: 0, height: totalH, id: "loop_l" }));
+    refreshLoop();
+  }
+
+  function renderPitchLane(s, top, h, color) {
+    if (!s.pitch || s.pitch.length === 0) return;
+    const ms = s.pitch.map(p => p.midi);
+    const lo = Math.min(...ms) - 1;
+    const hi = Math.max(...ms) + 1;
+    const semis = hi - lo + 1;
+    const innerH = h - 16;
+    const PX_PER_SEMI = innerH / semis;
+    const innerTop = top + 14;
+    const midiToY = m => innerTop + (hi - m) * PX_PER_SEMI;
+    for (let m = lo; m <= hi; m++) {
+      if (m % 12 !== 0) continue;
+      svg.appendChild(el("line",
+        { x1: LEFT_PAD, x2: totalW, y1: midiToY(m), y2: midiToY(m), class: "semitone-c" }));
+      svg.appendChild(el("text",
+        { x: LEFT_PAD - 4, y: midiToY(m) + 3, class: "row-c", "text-anchor": "end" },
+        `C${(m / 12) - 1}`));
+    }
+    s.notes.forEach(n => {
+      const x = timeToX(n.start);
+      const w = Math.max(2, (n.end - n.start) * PX_PER_SEC);
+      const yy = midiToY(n.midi) - PX_PER_SEMI / 2;
+      svg.appendChild(el("rect",
+        { x: x, y: yy, width: w, height: Math.max(2, PX_PER_SEMI - 0.5),
+          fill: color, "fill-opacity": 0.5, stroke: color }));
+      if (w > 28 && n.lsdj) svg.appendChild(el("text",
+        { x: x + 3, y: yy + PX_PER_SEMI - 2, class: "note-label" }, n.lsdj.trim()));
+    });
+    // (per-frame pitch dots intentionally omitted — they were 6000+ SVG circles
+    //  per song with no extra info beyond the note rects.)
+  }
+
+  function renderHarmonyLane(s, top, h, color) {
+    const labelStripH = 18;
+    s.chords.forEach(c => {
+      if (!c) return;
+      svg.appendChild(el("text",
+        { x: timeToX(c.start) + 3, y: top + 14, class: "chord-label", fill: color }, c.label));
+    });
+    if (!s.notes || s.notes.length === 0) return;
+    const ms = s.notes.map(n => n.midi);
+    const lo = Math.min(...ms) - 1;
+    const hi = Math.max(...ms) + 1;
+    const semis = hi - lo + 1;
+    const pianoTop = top + labelStripH;
+    const pianoH = h - labelStripH;
+    const PX_PER_SEMI = pianoH / semis;
+    const midiToY = m => pianoTop + (hi - m) * PX_PER_SEMI;
+    for (let m = lo; m <= hi; m++) {
+      if (m % 12 !== 0) continue;
+      svg.appendChild(el("line",
+        { x1: LEFT_PAD, x2: totalW, y1: midiToY(m), y2: midiToY(m), class: "semitone-c" }));
+      svg.appendChild(el("text",
+        { x: LEFT_PAD - 4, y: midiToY(m) + 3, class: "row-c", "text-anchor": "end" },
+        `C${(m / 12) - 1}`));
+    }
+    s.notes.forEach(n => {
+      const x = timeToX(n.start);
+      const w = Math.max(2, (n.end - n.start) * PX_PER_SEC);
+      const yy = midiToY(n.midi) - PX_PER_SEMI / 2;
+      svg.appendChild(el("rect",
+        { x: x, y: yy, width: w, height: Math.max(2, PX_PER_SEMI - 0.5),
+          fill: color, "fill-opacity": 0.45, stroke: color, "stroke-opacity": 0.7 }));
+      if (w > 24 && PX_PER_SEMI > 7 && n.lsdj) svg.appendChild(el("text",
+        { x: x + 2, y: yy + PX_PER_SEMI - 1, class: "note-label" }, n.lsdj.trim()));
+    });
+  }
+
+  function renderDrumsLane(s, top, h, color) {
+    const rowMap = { 36: 2, 38: 1, 42: 0 };
+    const rowH = (h - 18) / 3;
+    s.notes.forEach(n => {
+      const r = rowMap[n.midi] ?? 0;
+      const yy = top + 18 + r * rowH + rowH / 2 - 4;
+      svg.appendChild(el("rect",
+        { x: timeToX(n.start) - 2, y: yy, width: 4, height: 8, fill: color, stroke: color }));
+    });
+    for (let i = 0; i < 3; i++) {
+      const yy = top + 18 + i * rowH + rowH / 2;
+      svg.appendChild(el("text",
+        { x: LEFT_PAD - 4, y: yy + 3, class: "row-c", "text-anchor": "end" },
+        ["hi", "sn", "kk"][i]));
+    }
+  }
+
+  function renderDrumHitLane(s, top, h, color) {
+    if (!s.notes || s.notes.length === 0) return;
+    const ms = s.notes.map(n => n.midi).filter(m => m > 0);
+    if (ms.length === 0) {
+      const yMid = top + h / 2 + 2;
+      s.notes.forEach(n => svg.appendChild(el("rect",
+        { x: timeToX(n.start) - 2, y: yMid - 5, width: 4, height: 10,
+          fill: color, stroke: color })));
+      return;
+    }
+    const lo = Math.min(...ms) - 1;
+    const hi = Math.max(...ms) + 1;
+    const semis = hi - lo + 1;
+    const innerH = h - 18;
+    const PX_PER_SEMI = innerH / semis;
+    const innerTop = top + 16;
+    const midiToY = m => innerTop + (hi - m) * PX_PER_SEMI;
+    for (let m = lo; m <= hi; m++) {
+      if (m % 12 !== 0) continue;
+      svg.appendChild(el("line",
+        { x1: LEFT_PAD, x2: totalW, y1: midiToY(m), y2: midiToY(m), class: "semitone-c" }));
+      svg.appendChild(el("text",
+        { x: LEFT_PAD - 4, y: midiToY(m) + 3, class: "row-c", "text-anchor": "end" },
+        `C${(m / 12) - 1}`));
+    }
+    s.notes.forEach(n => {
+      const yy = midiToY(n.midi);
+      svg.appendChild(el("rect",
+        { x: timeToX(n.start) - 2, y: yy - 3, width: 4, height: 6,
+          fill: color, stroke: color }));
+      if (PX_PER_SEMI > 8 && n.lsdj) svg.appendChild(el("text",
+        { x: timeToX(n.start) + 4, y: yy + 3, class: "note-label" }, n.lsdj.trim()));
+    });
+  }
+
+  let loopA = null, loopB = null;
+  const loopLabel = document.getElementById("loop_label");
+  const loopABtn = document.getElementById("loop_a");
+  const loopBBtn = document.getElementById("loop_b");
+  function refreshLoop() {
+    const r = document.getElementById("loop_l");
+    if (r) {
+      if (loopA != null && loopB != null && loopB > loopA) {
+        r.setAttribute("x", timeToX(loopA));
+        r.setAttribute("width", (loopB - loopA) * PX_PER_SEC);
+        r.setAttribute("height", totalH);
+      } else r.setAttribute("width", 0);
+    }
+    loopABtn.classList.toggle("armed", loopA != null);
+    loopBBtn.classList.toggle("armed", loopB != null);
+    if (loopA != null && loopB != null) {
+      loopLabel.textContent = `loop  ${loopA.toFixed(2)}s → ${loopB.toFixed(2)}s` +
+        (loopB <= loopA ? "  (B≤A: invalid)" : "");
+    } else if (loopA != null) {
+      loopLabel.textContent = `A=${loopA.toFixed(2)}s  (set B to enable)`;
+    } else if (loopB != null) {
+      loopLabel.textContent = `B=${loopB.toFixed(2)}s  (set A to enable)`;
+    } else {
+      loopLabel.textContent = "";
+    }
+  }
+  loopABtn.onclick = () => { loopA = conductor.currentTime; refreshLoop(); };
+  loopBBtn.onclick = () => { loopB = conductor.currentTime; refreshLoop(); };
+  document.getElementById("loop_clear").onclick = () => {
+    loopA = loopB = null; refreshLoop();
+  };
+
+  function seekAll(t) {
+    try { conductor.currentTime = t; } catch (e) {}
+    for (const name in audioMap) {
+      if (name === "mix") continue;
+      const a = audioMap[name].audio;
+      if (a) { try { a.currentTime = t; } catch (e) {} }
+    }
+  }
+  svg.addEventListener("click", ev => {
+    const rect = svg.getBoundingClientRect();
+    const x = ev.clientX - rect.left + scroller.scrollLeft;
+    seekAll(xToTime(x));
+  });
+
+  document.addEventListener("keydown", ev => {
+    if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA") return;
+    if (ev.code === "Space") {
+      ev.preventDefault();
+      conductor.paused
+        ? document.getElementById("play").click()
+        : document.getElementById("pause").click();
+    }
+  });
+
+  function nearestPitch(name, t) {
+    const s = stemByName[name];
+    if (!s || !s.pitch) return null;
+    for (let i = 0; i < s.pitch.length; i++) {
+      if (Math.abs(s.pitch[i].t - t) < 0.05) return s.pitch[i];
+    }
+    return null;
+  }
+  function chordAt(t) {
+    for (const s of D.stems) {
+      if (!s.chords) continue;
+      const c = s.chords.find(c => c && t >= c.start && t < c.end);
+      if (c) return c.label;
+    }
+    return "—";
+  }
+  function update() {
+    const t = conductor.currentTime;
+    const cl = document.getElementById("cursor_l");
+    if (cl) {
+      cl.setAttribute("x1", timeToX(t));
+      cl.setAttribute("x2", timeToX(t));
+      cl.setAttribute("y2", totalH);
+    }
+    document.getElementById("i_pos").textContent = t.toFixed(2);
+    const bar = D.bars.find(b => t >= b.start && t < b.end);
+    if (bar) {
+      const cell = Math.floor((t - bar.start) / (bar.end - bar.start) * 16);
+      document.getElementById("i_bar").textContent = bar.index;
+      document.getElementById("i_cell").textContent = cell.toString(16).toUpperCase().padStart(2, "0");
+    }
+    const v = nearestPitch("vocals", t);
+    document.getElementById("i_vocals").textContent = v ? (v.lsdj || "?") : "—";
+    const b = nearestPitch("bass", t);
+    document.getElementById("i_bass").textContent = b ? (b.lsdj || "?") : "—";
+    document.getElementById("i_chord").textContent = chordAt(t);
+    if (loopA != null && loopB != null && loopB > loopA && t >= loopB) {
+      seekAll(loopA);
+    }
+    // Smooth auto-scroll: keep the cursor parked at ~30% from the left while
+    // playing; ease toward that target instead of jumping.
+    const cursorX = timeToX(t);
+    if (!conductor.paused) {
+      const desired = cursorX - scroller.clientWidth * 0.3;
+      const dx = desired - scroller.scrollLeft;
+      if (Math.abs(dx) > 1) scroller.scrollLeft += dx * 0.18;
+    } else {
+      // Paused: only scroll if cursor went off-screen (e.g. user clicked elsewhere).
+      const viewLeft = scroller.scrollLeft;
+      const viewRight = viewLeft + scroller.clientWidth;
+      if (cursorX < viewLeft || cursorX > viewRight) {
+        scroller.scrollLeft = cursorX - scroller.clientWidth * 0.3;
+      }
+    }
+  }
+  function frame() { update(); requestAnimationFrame(frame); }
+  frame();
+
+  rebuild();
+  applyVolumes();
+})();
+</script>
+</body>
+</html>

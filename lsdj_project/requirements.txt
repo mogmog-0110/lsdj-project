@@ -1,0 +1,13 @@
+# Workflow: yt-dlp (audio DL) → demucs (stem separation, GPU) → basic-pitch (audio→MIDI, ONNX)
+#         → lsdj_assist_max.py (analysis) → assist_viewer.html (browser viewer).
+#
+# basic-pitch is intentionally NOT listed here because its 0.4.0 release pins
+# TF<2.15 (no Py3.12 wheel). Install it separately with --no-deps and add
+# onnxruntime / librosa / mir_eval / etc. manually. See README.
+
+# Light deps (pure-Python or have Py3.12 wheels)
+numpy>=1.26
+yt-dlp
+demucs
+mido
+pretty_midi

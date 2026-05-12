@@ -1,0 +1,21 @@
+# CMake build output
+build/
+out/
+cmake-build-*/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+
+# MSVC
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# Dep cache (FetchContent puts repos under build/_deps/, but if we ever copy out)
+third_party/
