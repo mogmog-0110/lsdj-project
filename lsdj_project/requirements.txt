@@ -1,5 +1,6 @@
-# Workflow: yt-dlp (audio DL) → demucs (stem separation, GPU) → basic-pitch (audio→MIDI, ONNX)
+# Workflow: audio file → demucs (stem separation, GPU) → basic-pitch (audio→MIDI, ONNX)
 #         → lsdj_assist_max.py (analysis) → assist_viewer.html (browser viewer).
+# yt-dlp is included as an optional helper for fetching audio from a URL.
 #
 # basic-pitch is intentionally NOT listed here because its 0.4.0 release pins
 # TF<2.15 (no Py3.12 wheel). Install it separately with --no-deps and add

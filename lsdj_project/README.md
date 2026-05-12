@@ -4,7 +4,7 @@ LSDJ で曲を起こすときに、リファレンス音源を眺めながら作
 
 ## 何ができるか
 
-1. YouTube などから音源を落とす (`yt-dlp`)
+1. 手元の音声ファイルを用意する (任意で audio URL から `yt-dlp` で取得)
 2. stem 分離する (`demucs` の `htdemucs_6s`)
 3. ボーカル/ベースなどの pitched stem を MIDI 化する (`basic-pitch`)
 4. それらをまとめてブラウザで眺める (`assist_viewer.html`)
@@ -34,8 +34,12 @@ pip install onnxruntime librosa mir_eval scikit-learn scipy resampy soundfile
 ```powershell
 $id = 'mysong'
 
-# 1. 音源を落とす
-.\pipeline\01_download.ps1 -Url 'https://www.youtube.com/watch?v=...' -SongId $id
+# 1a. 既存の音源ファイルを使う場合: work/<id>/audio/source.wav に置く
+New-Item -ItemType Directory -Force -Path "work\$id\audio" | Out-Null
+Copy-Item "path\to\your\audio.wav" "work\$id\audio\source.wav"
+
+# 1b. URL から取得する場合 (yt-dlp 経由、任意)
+# .\pipeline\01_download.ps1 -Url '<audio-url>' -SongId $id
 
 # 2. demucs で分離 (htdemucs_ft, CUDA)
 .\pipeline\02_separate.ps1 -SongId $id
@@ -70,7 +74,7 @@ $id = 'mysong'
 ```
 lsdj_project/
 ├── pipeline/
-│   ├── 01_download.ps1            # yt-dlp ラッパー
+│   ├── 01_download.ps1            # URL → wav (yt-dlp ラッパー、任意)
 │   ├── 02_separate.ps1            # demucs ラッパー
 │   ├── 03_transcribe.ps1          # basic-pitch ラッパー
 │   ├── run_demucs.py              # demucs CLI を torchcodec 経由しない版で叩く

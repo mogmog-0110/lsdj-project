@@ -1,11 +1,13 @@
-# Step 1 — Download audio from a URL using yt-dlp.
+# Step 1 — Fetch audio from a URL into work/<SongId>/audio/source.wav.
+#
+# Backed by yt-dlp, which handles any URL it understands. If you already have
+# a local audio file, skip this step and place the .wav under that path yourself.
 #
 # Usage:
-#   .\pipeline\01_download.ps1 -Url 'https://www.youtube.com/watch?v=...' -SongId 'innocent-blue'
+#   .\pipeline\01_download.ps1 -Url '<audio-url>' -SongId 'mysong'
 #
 # Output:
-#   work/<SongId>/audio/source.<ext>  (best audio, no re-encode)
-#   work/<SongId>/audio/source.wav    (16-bit PCM for downstream tools)
+#   work/<SongId>/audio/source.wav    (16-bit PCM, lossless)
 
 param(
     [Parameter(Mandatory=$true)][string]$Url,
@@ -18,7 +20,7 @@ $ProjectRoot = Split-Path -Parent $ScriptRoot
 $WorkDir = Join-Path $ProjectRoot "work\$SongId\audio"
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
 
-# Best audio, extracted to wav (Demucs accepts wav/flac/mp3 but wav is lossless).
+# Extract best-quality audio to wav (Demucs accepts wav/flac/mp3, wav is lossless).
 yt-dlp `
     --extract-audio `
     --audio-format wav `
