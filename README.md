@@ -1,19 +1,19 @@
 # lsdj-project
 
-Game Boy のチップチューン用シーケンサ **LSDJ** (Little Sound Dj) で曲を起こすときの作業を、少しでも楽にするためのツール置き場です。
+Game Boy のチップチューン用シーケンサ LSDJ (Little Sound Dj) で曲を起こすときの作業を、少しでも楽にするためのツール置き場です。
 
 中身は2つに分かれています。
 
 | ディレクトリ | 何をするもの |
 |---|---|
-| [`lsdj_project/`](lsdj_project/) | 手元の音源ファイル(または audio URL) を demucs で stem 分離し、basic-pitch で MIDI 化したあと、ブラウザ上で**転写の補助ビューア**として並べて見るためのパイプライン |
+| [`lsdj_project/`](lsdj_project/) | 手元の音源ファイル(または audio URL) を demucs で stem 分離し、basic-pitch で MIDI 化したあと、ブラウザ上で転写の補助ビューアとして並べて見るためのパイプライン |
 | [`midi2lsdj/`](midi2lsdj/) | 単線メロディ MIDI を LSDJ の `.sav` に変換する C++ CLI。phrase の重複検出と chain への詰め込みも実装 |
 
 両者は独立に動きます。本来は「reference → stem 分離 → MIDI → 自動で .sav」までを通したかったのですが、自動生成の品質が頭打ちになったため、現状は **MIDI まで自動・LSDJ への打ち込みは人間** という分担で割り切っています。
 
 ## ビューア (lsdj_project)
 
-ブラウザで開く転写補助ツール。stem ごとのピッチ/コード/ドラムを並べて見ながら、上のタブで **timeline / phrases** を切り替えられます。phrases モードは LSDJ の phrase grid に合わせて 16 / 32 ステップに量子化したセル表示で、繰り返し検出 (`P00`, `P01`, ...) もしています。
+ブラウザで開く転写補助ツール。stem ごとのピッチ/コード/ドラムを並べて見ながら、上のタブで timeline / phrases を切り替えられます。phrases モードは LSDJ の phrase grid に合わせて 16 / 32 ステップに量子化したセル表示で、繰り返し検出 (`P00`, `P01`, ...) もしています。
 
 ![timeline 表示](docs/img/viewer-timeline.png)
 
