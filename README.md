@@ -1,33 +1,35 @@
 # lsdj-project
 
-Game Boy のチップチューン用シーケンサ LSDJ (Little Sound Dj) で曲を起こすときの作業を、少しでも楽にするためのツール置き場です。
+Game Boy のチップチューン用シーケンサ LSDJ（Little Sound Dj）で曲を起こす作業を補助するツール集です。
 
-中身は2つに分かれています。
+リポジトリには、次の 2 つが含まれます。
 
-| ディレクトリ | 何をするもの |
+| ディレクトリ | 内容 |
 |---|---|
-| [`lsdj_project/`](lsdj_project/) | 手元の音源ファイル(または audio URL) を demucs で stem 分離し、basic-pitch で MIDI 化したあと、ブラウザ上で転写の補助ビューアとして並べて見るためのパイプライン |
-| [`midi2lsdj/`](midi2lsdj/) | 単線メロディ MIDI を LSDJ の `.sav` に変換する C++ CLI。phrase の重複検出と chain への詰め込みも実装 |
+| [`lsdj_project/`](lsdj_project/) | 手元の音源ファイルまたは audio URL を demucs で stem 分離し、basic-pitch で MIDI 化します。結果をブラウザ上に並べ、転写を補助するパイプラインです。 |
+| [`midi2lsdj/`](midi2lsdj/) | 単線メロディ MIDI を LSDJ の `.sav` に変換する C++ CLI です。phrase の重複検出と chain への詰め込みも実装しています。 |
 
-両者は独立に動きます。本来は「reference → stem 分離 → MIDI → 自動で .sav」までを通したかったのですが、自動生成の品質が頭打ちになったため、現状は **MIDI まで自動・LSDJ への打ち込みは人間** という分担で割り切っています。
+両者は独立して動きます。当初は「reference → stem 分離 → MIDI → 自動で `.sav`」までを通す構成を目指していましたが、自動生成の品質が頭打ちになりました。現在は MIDI までを自動化し、LSDJ への打ち込みは人が行います。
 
-## ビューア (lsdj_project)
+## ビューア（lsdj_project）
 
-ブラウザで開く転写補助ツール。stem ごとのピッチ/コード/ドラムを並べて見ながら、上のタブで timeline / phrases を切り替えられます。phrases モードは LSDJ の phrase grid に合わせて 16 / 32 ステップに量子化したセル表示で、繰り返し検出 (`P00`, `P01`, ...) もしています。
+ブラウザで開く転写補助ツールです。stem ごとのピッチ、コード、ドラムを並べて確認し、上部のタブで timeline と phrases を切り替えられます。
+
+phrases モードでは、LSDJ の phrase grid に合わせて 16 または 32 ステップに量子化したセルを表示します。繰り返しも検出し、`P00`、`P01` のように示します。
 
 ![timeline 表示](docs/img/viewer-timeline.png)
 
 ![phrases 表示 (LSDJ phrase grid 形式)](docs/img/viewer-phrases.png)
 
-このスクリーンショットは合成データで生成しています(実際の音源には依存していません)。
+スクリーンショットには合成データを使用しています。実際の音源には依存していません。
 
-## MIDI → sav (midi2lsdj)
+## MIDI から sav への変換（midi2lsdj）
 
-`midifile` (Craig Sapp) で MIDI を読み、`liblsdj` (Stijn Frishert) で `.sav` を書きます。両方とも CMake の `FetchContent` で勝手に取ってくるので、CMake と MSVC が入っていれば追加の準備は要りません。
+MIDI の読み込みには `midifile`（Craig Sapp）、`.sav` の書き込みには `liblsdj`（Stijn Frishert）を使用します。どちらも CMake の `FetchContent` で取得されるため、CMake と MSVC があれば追加の準備は不要です。
 
-実行イメージ:
+実行例です。
 
-```
+```console
 $ midi2lsdj.exe demo.mid out.sav --map 0:pu1:top
 MIDI: demo.mid, TPQ=480, 1 tracks, quantize=4 (1/16 note)
 tracks 0 -> PU1 (voice=top, inst=0)
@@ -41,23 +43,25 @@ budget: 3/255 phrases (3 new + 0 exact + 0 K-merge + 0 xpose + 0 fuzzy reused, 1
 wrote out.sav (project 'MIDI2L')
 ```
 
-複数 MIDI トラックをまとめて 1 ch に乗せる (`--map 7+1:pu2`) とか、量子化を 32 にする (`--quantize 32`) とか、phrase の fuzzy 一致でさらに節約する (`--fuzzy 1`) とかの細かい指定ができます。詳しくは `midi2lsdj/README.md`。
+複数の MIDI トラックを 1 ch にまとめる場合は `--map 7+1:pu2` を指定できます。`--quantize 32` で量子化を 32 に変更し、`--fuzzy 1` で phrase の fuzzy 一致による節約も行えます。詳細は [`midi2lsdj/README.md`](midi2lsdj/README.md) を参照してください。
 
 ## 必要な環境
 
 - Windows 10 / 11
-- Python 3.12 (`lsdj_project/` の方)
-- Visual Studio 2022 + CMake + Ninja (`midi2lsdj/` の方)
-- GPU は無くても動きますが demucs の stem 分離だけは CPU だと遅いので、できれば NVIDIA GPU
+- `lsdj_project/` では Python 3.12
+- `midi2lsdj/` では Visual Studio 2022、CMake、Ninja
+- GPU がなくても動作します。ただし、demucs の stem 分離は CPU では遅いため、NVIDIA GPU を推奨します。
 
-## 同梱しないもの
+## リポジトリに含まれないもの
 
-著作権の関係で、以下はリポジトリには入っていません。
+著作権上の理由から、以下は同梱していません。
 
-- **LSDJ ROM** … 公式サイト ([littlesounddj.com](https://www.littlesounddj.com/)) で買って自分で配置してください
-- **SameBoy** (Game Boy エミュ。動作確認用) … [GitHub](https://github.com/LIJI32/SameBoy) のリリースから取得
-- 解析対象の音源・誰かの `.lsdsng` などのサンプル
+- LSDJ ROM。公式サイトの [littlesounddj.com](https://www.littlesounddj.com/) で購入し、自分で配置してください。
+- SameBoy。動作確認に使用する Game Boy エミュレータです。[GitHub のリリース](https://github.com/LIJI32/SameBoy) から取得してください。
+- 解析対象の音源や、第三者の `.lsdsng` などのサンプル。
 
 ## ライセンス
 
-このリポジトリにあるコードは MIT で公開しています(`LICENSE` 参照)。`midi2lsdj` がビルド時に取ってくる liblsdj / midifile はそれぞれ独自のライセンスなので、配布物に同梱する場合は確認してください。
+このリポジトリのコードは MIT ライセンスで公開しています。詳細は `LICENSE` を参照してください。
+
+`midi2lsdj` がビルド時に取得する `liblsdj` と `midifile` には、それぞれ独自のライセンスがあります。配布物へ同梱する場合は、各ライセンスを確認してください。
